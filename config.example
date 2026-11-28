@@ -1,0 +1,63 @@
+# mac-diskspace-guard settings
+#
+# Copy to ~/.config/mac-diskspace-guard/config (`make install` does this if
+# the file does not exist yet). The guard, eviction and report scripts all
+# read it. It is a bash file: plain NAME=value lines, no spaces around `=`.
+# Uncomment a line to change it. CLI flags still win over this file.
+#
+# Use a different file by setting CONFIG_FILE in the environment.
+# Log paths are per script: use --logfile or LOGFILE, not this file.
+
+# --- When the guard acts (diskspace_guard.sh) ---
+# Clean up when free space drops below EITHER threshold.
+#THRESHOLD_GB=60
+#THRESHOLD_FREE_PCT=15
+# Minimum minutes between cleanups while the disk stays below a threshold.
+# 0 cleans on every run (every 15 minutes with the default LaunchAgent).
+#COOLDOWN_MINUTES=60
+
+# --- Which cleanup steps run (1 = on, 0 = off) ---
+# Empty ~/.Trash. This cannot be undone.
+#RUN_EMPTY_TRASH=1
+# Delete everything under ~/Library/Caches. Apps rebuild these, but large
+# ones (for example ~/Library/Caches/CloudKit) are downloaded again.
+#RUN_CLEAR_CACHES=1
+# Delete ~/Library/Developer/Xcode/DerivedData contents.
+#RUN_PRUNE_XCODE=1
+# Thin Time Machine local snapshots.
+#RUN_TM_SNAPSHOT_THIN=1
+# Open CleanMyMac and ask it to scan and clean.
+#RUN_CLEANMYMAC=1
+#CLEANMYMAC_APP="CleanMyMac X"
+# Evict the largest downloaded cloud files if space is still low.
+#RUN_CLOUD_EVICT=1
+
+# --- Notification ---
+#NOTIFY=1
+#NOTIFY_TITLE="Diskspace Guard"
+# {freed} = GB freed, {free} = GB free now, {before} = GB free before.
+#NOTIFY_MESSAGE="Freed ~{freed} GB. Free space: {free} GB"
+
+# --- Cloud eviction (cloudspace_evict.sh) ---
+#MIN_SIZE_MB=200
+#MAX_EVICT=50
+#SCAN_DIRS=(
+#  "$HOME/Library/Mobile Documents/com~apple~CloudDocs"
+#  "$HOME/Library/CloudStorage"
+#)
+# find -path patterns, relative to $HOME, never evicted.
+#SKIP_PATTERNS=(
+#  "/Library/CloudStorage/.*Caches"
+#  "/Library/Mobile Documents/com~apple~CloudDocs/Important"
+#)
+
+# --- Cloud footprint report (cloudspace_report.sh) ---
+# Extra local cache folders to size, beside the synced provider folders.
+#CLOUD_CACHE_DIRS=(
+#  "$HOME/Library/Caches/CloudKit"
+#  "$HOME/Library/Application Support/CloudDocs"
+#  "$HOME/Library/Application Support/Google/DriveFS"
+#  "$HOME/Library/Application Support/Dropbox"
+#  "$HOME/Library/Group Containers/UBF8T346G9.OneDriveSyncClientSuite"
+#  "$HOME/Library/Containers/com.microsoft.OneDrive-mac"
+#)

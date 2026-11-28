@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# cloudspace_evict.sh takes its size floor, per-run limit and scan list from
+# the config file, and refuses non-numeric limits. fileproviderctl is a stub.
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCRIPT="$REPO_ROOT/cloudspace_evict.sh"
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+home="$tmp/home"
+cloud="$home/Library/CloudStorage/Dropbox"
+other="$home/Elsewhere"
+conf="$home/.config/mac-diskspace-guard/config"
+mkdir -p "$tmp/bin" "$cloud" "$other" "$(dirname "$conf")"
+cat > "$tmp/bin/fileproviderctl" << EOF
+#!/usr/bin/env bash
+[[ "\$1" == evict ]] && printf '%s\n' "\$2" >> "$tmp/evicted"
+exit 0
+EOF
+chmod +x "$tmp/bin/fileproviderctl"
+# Sparse files: 5 MiB, 3 MiB and 1 MiB. dd works on macOS and Linux.
+for spec in big:5 mid:3 small:1; do
+  dd if=/dev/zero of="$cloud/${spec%%:*}.bin" bs=1 count=0 seek=$((${spec#*:} * 1024 * 1024)) 2> /dev/null
+done
+dd if=/dev/zero of="$other/far.bin" bs=1 count=0 seek=$((9 * 1024 * 1024)) 2> /dev/null
+
+failures=0
+status=0
+run_evict() {
+  : > "$tmp/evicted"
+  status=0
+  HOME="$home" LOGFILE="$tmp/evict.log" PATH="$tmp/bin:$PATH" \
+    bash "$SCRIPT" --apply > /dev/null 2> "$tmp/stderr" || status=$?
+}
+expect_evicted() {
+  local name="$1"
+  shift
+  local want got
+  want=$(printf '%s\n' "$@" | sort)
+  got=$(sort "$tmp/evicted")
+  if [[ "$status" -ne 0 || "$got" != "$want" ]]; then
+    echo "FAIL [$name]: exit $status, evicted:"
+    cat "$tmp/evicted"
+    failures=$((failures + 1))
+  else
+    echo "ok   [$name]"
+  fi
+}
+
+# Defaults: 200 MB floor, so none of these small files qualify.
+run_evict
+expect_evicted "default floor skips small files"
+
+printf '%s\n' 'MIN_SIZE_MB=2' > "$conf"
+run_evict
+expect_evicted "config floor" "$cloud/big.bin" "$cloud/mid.bin"
+
+printf '%s\n' 'MIN_SIZE_MB=0' 'MAX_EVICT=1' > "$conf"
+run_evict
+expect_evicted "config limit keeps the largest" "$cloud/big.bin"
+
+# shellcheck disable=SC2016
+printf '%s\n' 'MIN_SIZE_MB=0' 'SCAN_DIRS=("$HOME/Elsewhere")' > "$conf"
+run_evict
+expect_evicted "config scan dirs" "$other/far.bin"
+
+printf '%s\n' 'MAX_EVICT=lots' > "$conf"
+run_evict
+if [[ "$status" -ne 2 ]] || ! grep -qF "MAX_EVICT must be a whole number" "$tmp/stderr"; then
+  echo "FAIL [non-numeric limit]: exit $status"
+  failures=$((failures + 1))
+else
+  echo "ok   [non-numeric limit]"
+fi
+
+if [[ "$failures" -ne 0 ]]; then
+  echo "$failures case(s) failed"
+  exit 1
+fi
+echo "all cases passed"

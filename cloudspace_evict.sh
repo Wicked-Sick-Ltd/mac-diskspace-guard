@@ -5,23 +5,40 @@ set -euo pipefail
 # bookkeeping (log, stdout) may abort eviction, including a vanished reader.
 trap '' PIPE
 
-# Config
+# Config: defaults below, overridden by the environment, then the config file
+# (shared with diskspace_guard.sh; see config.example).
+CONFIG_FILE="${CONFIG_FILE:-$HOME/.config/mac-diskspace-guard/config}"
+if [[ -r "$CONFIG_FILE" ]]; then
+  # shellcheck source=/dev/null
+  source "$CONFIG_FILE"
+fi
 LOGFILE="${LOGFILE:-$HOME/Library/Logs/cloudspace-evict.log}"
-# Directories to scan for eviction candidates (edit as needed)
-SCAN_DIRS=(
-  "$HOME/Library/Mobile Documents/com~apple~CloudDocs"
-  "$HOME/Library/CloudStorage"
-)
-# Skip these (patterns). Add project dirs you never want evicted.
-SKIP_PATTERNS=(
-  "/Library/CloudStorage/.*Caches"
-  "/Library/Mobile Documents/com~apple~CloudDocs/Important"
-)
+# Directories to scan for eviction candidates
+if [[ -z "${SCAN_DIRS+set}" ]]; then
+  SCAN_DIRS=(
+    "$HOME/Library/Mobile Documents/com~apple~CloudDocs"
+    "$HOME/Library/CloudStorage"
+  )
+fi
+# Skip these (find -path patterns under $HOME). Add dirs you never want evicted.
+if [[ -z "${SKIP_PATTERNS+set}" ]]; then
+  SKIP_PATTERNS=(
+    "/Library/CloudStorage/.*Caches"
+    "/Library/Mobile Documents/com~apple~CloudDocs/Important"
+  )
+fi
 
-# Candidate size threshold (bytes) — consider eviction if >= 200 MB
-MIN_SIZE_BYTES=$((200 * 1024 * 1024))
+# Candidate size threshold — consider eviction if >= this many MB
+MIN_SIZE_MB="${MIN_SIZE_MB:-200}"
 # Max files to evict per run
-MAX_EVICT=50
+MAX_EVICT="${MAX_EVICT:-50}"
+for setting in MIN_SIZE_MB MAX_EVICT; do
+  if [[ ! "${!setting}" =~ ^[0-9]+$ ]]; then
+    printf '%s\n' "cloudspace_evict.sh: $setting must be a whole number (got '${!setting}')" >&2
+    exit 2
+  fi
+done
+MIN_SIZE_BYTES=$((MIN_SIZE_MB * 1024 * 1024))
 # Paths sized per stat invocation
 STAT_BATCH=256
 

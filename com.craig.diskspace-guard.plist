@@ -9,7 +9,7 @@
   <array>
     <string>/bin/bash</string>
     <string>-lc</string>
-    <string>~/bin/diskspace_guard.sh --threshold-gb 60 --percent-free 15</string>
+    <string>~/bin/diskspace_guard.sh</string>
   </array>
 
   <!-- Run at login and every 15 minutes -->

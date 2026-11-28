@@ -1,7 +1,9 @@
 # TODO – mac-diskspace-guard
 
-- [ ] Add support for multiple cloud cache checks 
-- [ ] Add AppleScript option for CleanMyMac X Smart Scan
-- [ ] Support for configurable notification text
-- [ ] Add unit tests for disk usage checks
-- [ ] Homebrew formula for easier install
+- [x] Add support for multiple cloud cache checks (`Cache` rows in `cloudspace_report.sh`, list in `CLOUD_CACHE_DIRS`)
+- [ ] Add AppleScript option for CleanMyMac X Smart Scan — blocked: CleanMyMac publishes no AppleScript dictionary or Smart Scan CLI
+- [x] Support for configurable notification text (`NOTIFY_MESSAGE`, `NOTIFY_TITLE`, `NOTIFY`)
+- [x] Add unit tests for disk usage checks (`tests/diskspace_guard_thresholds.sh`)
+- [x] Homebrew formula for easier install (`Formula/mac-diskspace-guard.rb`, HEAD-only)
+- [ ] Replace cloud eviction: `fileproviderctl evict` no longer exists on recent macOS
+- [ ] Tag a release so the Homebrew formula can install a stable version

@@ -6,15 +6,16 @@ Early warning + auto-cleanup for macOS so you **don’t** hit zero free disk spa
 - Auto-tidy **Trash, caches, Xcode DerivedData**
 - Thin **Time Machine local snapshots**
 - Optionally trigger **CleanMyMac X** Smart Cleanup
-- (When still tight) **Evict** largest *materialized* cloud files (iCloud, Dropbox, Google Drive, OneDrive) via `fileproviderctl`
-- Optional hourly **cloud footprint report** (iCloud/Dropbox/GDrive/OneDrive + `/Volumes` mounts like Mountain Duck)
+- (When still tight) **Evict** largest *materialized* cloud files (iCloud, Dropbox, Google Drive, OneDrive) via `fileproviderctl` — **currently broken on recent macOS**, see [Known issues](#known-issues)
+- Optional hourly **cloud footprint report** (iCloud/Dropbox/GDrive/OneDrive, their local cache folders, and `/Volumes` mounts like Mountain Duck)
+- Every threshold and cleanup step is set in one [config file](#configuration)
 
 ---
 
 ## Quick Start
 
 **Requirements**
-- macOS 12+ (for `fileproviderctl`-based eviction)
+- macOS 12+
 - Optional: iStat Menus for nice UI alerts
 - Optional: CleanMyMac X (the guard will try to run Smart Cleanup)
 
@@ -22,8 +23,8 @@ Early warning + auto-cleanup for macOS so you **don’t** hit zero free disk spa
 - No `sudo` required. The scripts run as your user.
 - First run from Terminal may prompt access; granting Terminal **Full Disk Access** helps on some setups.
 
-**Apple Silicon**
-- Homebrew is usually `/opt/homebrew`. The LaunchAgent sets PATH accordingly.
+**PATH**
+- The LaunchAgents use `/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin`. The scripts only need tools that ship with macOS.
 
 ---
 
@@ -34,6 +35,20 @@ make install
 # Optional: install cloud eviction & hourly cloud footprint report
 make install-cloud
 ```
+
+Both targets copy `config.example` to `~/.config/mac-diskspace-guard/config` if that file does not exist yet.
+
+### Homebrew
+
+The repository is also a Homebrew tap (HEAD-only until there are tagged releases):
+
+```bash
+brew tap wicked-sick-ltd/diskspace-guard https://github.com/Wicked-Sick-Ltd/mac-diskspace-guard
+brew install --HEAD mac-diskspace-guard
+brew services start mac-diskspace-guard   # runs the guard every 15 minutes
+```
+
+The formula installs all three scripts. The hourly cloud report is not a Homebrew service; use `make install-cloud` for it.
 
 Or manually:
 
@@ -47,8 +62,9 @@ sed "s|\${HOME}|$HOME|g" com.craig.diskspace-guard.plist > ~/Library/LaunchAgent
 launchctl unload ~/Library/LaunchAgents/com.craig.diskspace-guard.plist 2>/dev/null || true
 launchctl load  ~/Library/LaunchAgents/com.craig.diskspace-guard.plist
 
-# (optional) force a test run
-bash -lc '~/bin/diskspace_guard.sh --threshold-gb 9999 --percent-free 101'
+# (optional) check it runs; thresholds of 0 never trigger a cleanup
+bash -lc '~/bin/diskspace_guard.sh --threshold-gb 0 --percent-free 0'
+# A threshold above your free space runs the real cleanup (empties Trash, caches).
 ```
 
 ---
@@ -67,31 +83,47 @@ Safe checks on Linux:
 for f in diskspace_guard.sh cloudspace_evict.sh cloudspace_report.sh; do
   bash -n "$f"
 done
-shellcheck -x diskspace_guard.sh cloudspace_*.sh
+shellcheck -x diskspace_guard.sh cloudspace_*.sh tests/*.sh
 shfmt -d -i 2 -ci -sr -bn .
+make test
 ```
 
-There is no bats suite yet. No secret environment variables are required.
+No secret environment variables are required.
 
 ---
 
-## Configuration & Tuning
+## Tests
 
-* **Change thresholds**
-  Edit the plist line with `--threshold-gb` and/or `--percent-free`, then reload:
+```bash
+make test
+```
 
-  ```bash
-  launchctl unload ~/Library/LaunchAgents/com.craig.diskspace-guard.plist
-  launchctl load ~/Library/LaunchAgents/com.craig.diskspace-guard.plist
-  ```
+Runs every `tests/*.sh` under `/bin/bash` 3.2 (the shell launchd uses). Each test builds a temporary `$HOME` and stubs `df`, `du`, `osascript` and `fileproviderctl`, so nothing real is deleted or evicted. CI runs the same target on macOS. `tests/cloudspace_report_df_failure.sh` needs passwordless `sudo` to create a folder in `/Volumes`; it fails locally without it.
 
-* **Disable any cleanup step**
-  Set the corresponding `RUN_…=0` env var at the top of the script,
-  or add it into the `ProgramArguments` command, e.g.:
+---
 
-  ```bash
-  RUN_CLEANMYMAC=0 ~/bin/diskspace_guard.sh …
-  ```
+## Configuration
+
+All settings live in `~/.config/mac-diskspace-guard/config`, a bash file read by all three scripts. [`config.example`](config.example) lists every setting with its default. No reload is needed: each run reads the file.
+
+Priority, lowest first: built-in defaults, environment variables, the config file, CLI flags (`--threshold-gb`, `--percent-free`, `--no-trash`, `--no-caches`, `--no-xcode`, `--no-tm`, `--no-cleanmymac`, `--logfile`). Set `CONFIG_FILE` to use another file.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `THRESHOLD_GB` / `THRESHOLD_FREE_PCT` | `60` / `15` | Clean up when free space is below either |
+| `COOLDOWN_MINUTES` | `60` | Minimum gap between cleanups while the disk stays low; `0` cleans every run |
+| `RUN_EMPTY_TRASH` | `1` | Empty `~/.Trash` (cannot be undone) |
+| `RUN_CLEAR_CACHES` | `1` | Delete everything under `~/Library/Caches` |
+| `RUN_PRUNE_XCODE` | `1` | Clear Xcode DerivedData |
+| `RUN_TM_SNAPSHOT_THIN` | `1` | Thin Time Machine local snapshots |
+| `RUN_CLEANMYMAC` / `CLEANMYMAC_APP` | `1` / `CleanMyMac X` | Open CleanMyMac to scan and clean |
+| `RUN_CLOUD_EVICT` | `1` | Run `cloudspace_evict.sh --apply` if space is still low |
+| `NOTIFY` / `NOTIFY_TITLE` / `NOTIFY_MESSAGE` | `1` / `Diskspace Guard` / `Freed ~{freed} GB. Free space: {free} GB` | macOS notification; `{freed}`, `{free}`, `{before}` are replaced with GB values |
+| `MIN_SIZE_MB` / `MAX_EVICT` | `200` / `50` | Eviction size floor and per-run limit |
+| `SCAN_DIRS` / `SKIP_PATTERNS` | iCloud Drive + `~/Library/CloudStorage` | Where eviction looks, and what it never touches |
+| `CLOUD_CACHE_DIRS` | CloudKit, CloudDocs, DriveFS, Dropbox, OneDrive caches | Extra `Cache` rows in the cloud report |
+
+Non-numeric thresholds or limits stop the script before it changes anything.
 
 * **No sudo prompts**
   LaunchAgents can’t use `sudo`. Everything runs safely as your user.
@@ -103,7 +135,13 @@ There is no bats suite yet. No secret environment variables are required.
 * **CleanMyMac X run**
   The `--scan --clean` args are best-effort.
   If unsupported, the app is still opened to let its background agent do its job.
-  *(Optional: swap this to an AppleScript that tells CleanMyMac X to run Smart Scan directly.)*
+
+---
+
+## Known issues
+
+* **Cloud eviction does not work on recent macOS.** `cloudspace_evict.sh` calls `fileproviderctl evict`, and that subcommand is gone (absent on macOS 27.2; `brctl evict` is gone too). Every candidate is logged as "Evict failed". Set `RUN_CLOUD_EVICT=0` to skip the step until it is replaced.
+* **CleanMyMac has no documented AppleScript or CLI for Smart Scan**, so the guard can only open the app.
 
 ---
 

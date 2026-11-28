@@ -3,7 +3,14 @@
 
 set -euo pipefail
 
-# Default thresholds (change via CLI flags or your LaunchAgent):
+# Settings, lowest priority first: the defaults below, the environment, the
+# config file, then CLI flags. See config.example for every setting.
+CONFIG_FILE="${CONFIG_FILE:-$HOME/.config/mac-diskspace-guard/config}"
+if [[ -r "$CONFIG_FILE" ]]; then
+  # shellcheck source=/dev/null
+  source "$CONFIG_FILE"
+fi
+
 THRESHOLD_GB="${THRESHOLD_GB:-60}"             # trigger if free < this many GB
 THRESHOLD_FREE_PCT="${THRESHOLD_FREE_PCT:-15}" # or if free% < this
 
@@ -14,6 +21,24 @@ RUN_TM_SNAPSHOT_THIN="${RUN_TM_SNAPSHOT_THIN:-1}" # set 0 to disable
 RUN_CLEAR_CACHES="${RUN_CLEAR_CACHES:-1}"         # set 0 to disable
 RUN_EMPTY_TRASH="${RUN_EMPTY_TRASH:-1}"           # set 0 to disable
 RUN_PRUNE_XCODE="${RUN_PRUNE_XCODE:-1}"           # set 0 to disable
+RUN_CLOUD_EVICT="${RUN_CLOUD_EVICT:-1}"           # set 0 to disable
+
+# Minimum minutes between cleanups, so a disk that stays below the threshold
+# is not cleaned every run. 0 cleans on every run.
+COOLDOWN_MINUTES="${COOLDOWN_MINUTES:-60}"
+STAMP_FILE="${STAMP_FILE:-$HOME/Library/Application Support/mac-diskspace-guard/last-cleanup}"
+# Seconds to wait for freed space to show up in df.
+SETTLE_SECONDS="${SETTLE_SECONDS:-5}"
+# Next to this script (Homebrew, ~/bin), else ~/bin as `make install-cloud` puts it.
+if [[ -z "${EVICT_SCRIPT:-}" ]]; then
+  EVICT_SCRIPT="$(dirname "$0")/cloudspace_evict.sh"
+  [[ -x "$EVICT_SCRIPT" ]] || EVICT_SCRIPT="$HOME/bin/cloudspace_evict.sh"
+fi
+
+NOTIFY="${NOTIFY:-1}" # set 0 to disable the macOS notification
+NOTIFY_TITLE="${NOTIFY_TITLE:-Diskspace Guard}"
+# Placeholders: {freed} GB freed, {free} GB free now, {before} GB free before.
+[[ -n "${NOTIFY_MESSAGE:-}" ]] || NOTIFY_MESSAGE='Freed ~{freed} GB. Free space: {free} GB'
 
 # --- CLI flags ---
 while [[ $# -gt 0 ]]; do
@@ -76,6 +101,15 @@ human_free() {
 
 mkdir -p "$(dirname "$LOGFILE")" 2> /dev/null || true
 
+# Numbers from the config file or flags reach [[ -lt ]] and $(( )): reject
+# anything that is not a plain whole number before acting on it.
+for setting in THRESHOLD_GB THRESHOLD_FREE_PCT COOLDOWN_MINUTES SETTLE_SECONDS; do
+  if [[ ! "${!setting}" =~ ^[0-9]+$ ]]; then
+    log "ERROR: $setting must be a whole number (got '${!setting}'); no action." >&2
+    exit 2
+  fi
+done
+
 before_free_gb="$(human_free)"
 before_pct="$(free_pct)"
 
@@ -89,6 +123,17 @@ if [[ "$trigger" -eq 0 ]]; then
   log "OK: thresholds not crossed; no action."
   exit 0
 fi
+
+now=$(date +%s)
+if [[ "$COOLDOWN_MINUTES" -gt 0 && -r "$STAMP_FILE" ]]; then
+  last=$(cat "$STAMP_FILE" 2> /dev/null || true)
+  if [[ "$last" =~ ^[0-9]+$ ]] && ((now - last < COOLDOWN_MINUTES * 60)); then
+    log "Cooldown: last cleanup $(((now - last) / 60))m ago (minimum ${COOLDOWN_MINUTES}m); no action."
+    exit 0
+  fi
+fi
+# Best-effort: a full volume may refuse the write, which only skips the cooldown.
+{ mkdir -p "$(dirname "$STAMP_FILE")" && printf '%s\n' "$now" > "$STAMP_FILE"; } 2> /dev/null || true
 
 log "ALERT: thresholds crossed — starting cleanup."
 
@@ -140,7 +185,7 @@ fi
 
 # --- Step 5: Trigger CleanMyMac X Smart Cleanup (best-effort) ---
 if [[ "$RUN_CLEANMYMAC" -eq 1 ]]; then
-  if osascript -e 'id of application "'"$CLEANMYMAC_APP"'"' > /dev/null 2>&1; then
+  if osascript -e 'on run argv' -e 'id of application (item 1 of argv)' -e 'end run' "$CLEANMYMAC_APP" > /dev/null 2>&1; then
     if open -a "$CLEANMYMAC_APP" --args --scan --clean > /dev/null 2>&1; then
       log "CleanMyMac X launched with --scan --clean (if supported)."
     else
@@ -153,24 +198,32 @@ if [[ "$RUN_CLEANMYMAC" -eq 1 ]]; then
 fi
 
 # --- Report freed space so far ---
-sleep 5
+sleep "$SETTLE_SECONDS"
 after_free_gb="$(human_free)"
+after_pct="$(free_pct)"
 delta_gb=$((after_free_gb - before_free_gb))
 log "Interim: Free before: ${before_free_gb}GB; after: ${after_free_gb}GB; delta: ${delta_gb}GB."
 
 # --- Step 6: File Provider cloud eviction if still low ---
-if [[ "$after_free_gb" -lt "$THRESHOLD_GB" ]]; then
-  if [[ -x "$HOME/bin/cloudspace_evict.sh" ]]; then
+if [[ "$RUN_CLOUD_EVICT" -eq 1 ]] && [[ "$after_free_gb" -lt "$THRESHOLD_GB" || "$after_pct" -lt "$THRESHOLD_FREE_PCT" ]]; then
+  if [[ -x "$EVICT_SCRIPT" ]]; then
     log "Space still low; attempting File Provider eviction (largest files)."
-    "$HOME/bin/cloudspace_evict.sh" --apply | tee -a "$LOGFILE" || true
-    sleep 5
+    "$EVICT_SCRIPT" --apply | tee -a "$LOGFILE" || true
+    sleep "$SETTLE_SECONDS"
     after_free_gb="$(human_free)"
     delta_gb=$((after_free_gb - before_free_gb))
   else
-    log "cloudspace_evict.sh not found or not executable; skipping eviction."
+    log "$EVICT_SCRIPT not found or not executable; skipping eviction."
   fi
 fi
 
 log "Cleanup finished. Free before: ${before_free_gb}GB; after: ${after_free_gb}GB; delta: ${delta_gb}GB."
-osascript -e 'display notification "Freed ~'"$delta_gb"' GB. Free space: '"$after_free_gb"' GB" with title "Diskspace Guard"' || true
+if [[ "$NOTIFY" -eq 1 ]]; then
+  msg=${NOTIFY_MESSAGE//\{freed\}/$delta_gb}
+  msg=${msg//\{free\}/$after_free_gb}
+  msg=${msg//\{before\}/$before_free_gb}
+  # Text goes in as arguments, never spliced into the AppleScript source.
+  osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title (item 2 of argv)' -e 'end run' \
+    "$msg" "$NOTIFY_TITLE" > /dev/null 2>&1 || true
+fi
 exit 0

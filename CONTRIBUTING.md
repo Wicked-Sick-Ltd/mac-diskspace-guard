@@ -13,7 +13,7 @@ Thanks for considering contributing! 🎉
 
 3. Push to your branch:
   
-<pre>'git push origin feature/my-new-feature'</pre>
+<pre>git push origin feature/my-new-feature</pre>
 
 4. Open a Pull Request.
 
@@ -22,7 +22,7 @@ Thanks for considering contributing! 🎉
 - Keep code style consistent with existing scripts.
 - Write clear commit messages.
 - Update the README if you add/change functionality.
-- Test your changes locally before submitting.
+- Run `make test` before submitting, and add a `tests/*.sh` case for behaviour changes.
 
 ## Questions?
 
