@@ -201,6 +201,17 @@ check "trash file kept" test -e "$home/.Trash/old-file"
 check "no eviction" evictions 0
 finish
 
+start "zero-padded numbers are decimal, not octal"
+# As octal, 010 would be 8 (no alert at 9 GB) and 08 would abort the cooldown.
+printf '%s\n' 'THRESHOLD_GB=010' 'COOLDOWN_MINUTES=08' > "$home/.config/mac-diskspace-guard/config"
+run_guard 9 50 -- --percent-free 0
+run_guard 9 50 -- --percent-free 0
+check "ALERT logged" logged "ALERT: thresholds crossed"
+check "threshold shown as 10" logged "<10GB"
+check "cooldown held" logged "Cooldown: last cleanup 0m ago (minimum 8m)"
+check "evicted once" evictions 1
+finish
+
 if [[ "$failures" -ne 0 ]]; then
   echo "$failures case(s) failed"
   exit 1

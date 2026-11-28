@@ -14,14 +14,15 @@ if [[ -r "$CONFIG_FILE" ]]; then
 fi
 LOGFILE="${LOGFILE:-$HOME/Library/Logs/cloudspace-evict.log}"
 # Directories to scan for eviction candidates
-if [[ -z "${SCAN_DIRS+set}" ]]; then
+# declare -p, not ${X+set}: SCAN_DIRS=() in the config means scan nothing.
+if ! declare -p SCAN_DIRS > /dev/null 2>&1; then
   SCAN_DIRS=(
     "$HOME/Library/Mobile Documents/com~apple~CloudDocs"
     "$HOME/Library/CloudStorage"
   )
 fi
 # Skip these (find -path patterns under $HOME). Add dirs you never want evicted.
-if [[ -z "${SKIP_PATTERNS+set}" ]]; then
+if ! declare -p SKIP_PATTERNS > /dev/null 2>&1; then
   SKIP_PATTERNS=(
     "/Library/CloudStorage/.*Caches"
     "/Library/Mobile Documents/com~apple~CloudDocs/Important"
@@ -37,6 +38,7 @@ for setting in MIN_SIZE_MB MAX_EVICT; do
     printf '%s\n' "cloudspace_evict.sh: $setting must be a whole number (got '${!setting}')" >&2
     exit 2
   fi
+  printf -v "$setting" '%d' "$((10#${!setting}))" # 010 is ten, not octal eight
 done
 MIN_SIZE_BYTES=$((MIN_SIZE_MB * 1024 * 1024))
 # Paths sized per stat invocation
@@ -65,6 +67,11 @@ require fileproviderctl
 require find
 require stat
 
+if [[ "$MAX_EVICT" -eq 0 ]]; then
+  log "MAX_EVICT is 0; nothing to evict."
+  exit 0
+fi
+
 log "Starting eviction scan (min-size: $((MIN_SIZE_BYTES / 1024 / 1024))MB, max: $MAX_EVICT, apply:$APPLY)"
 
 # Size in bytes (GNU/BSD stat compatibility)
@@ -76,7 +83,7 @@ fi
 
 # Build find predicates
 skip_expr=()
-for pat in "${SKIP_PATTERNS[@]}"; do
+for pat in ${SKIP_PATTERNS[@]+"${SKIP_PATTERNS[@]}"}; do
   skip_expr+=(-not -path "$HOME$pat")
 done
 
@@ -147,9 +154,9 @@ while IFS= read -r -d '' entry; do
     flush_batch
   fi
 done < <(
-  for root in "${SCAN_DIRS[@]}"; do
+  for root in ${SCAN_DIRS[@]+"${SCAN_DIRS[@]}"}; do
     [[ -d "$root" ]] || continue
-    find "$root" -xdev -type f "${skip_expr[@]}" -size +"$((MIN_SIZE_BYTES / 1024))"k -print0 2> /dev/null
+    find "$root" -xdev -type f ${skip_expr[@]+"${skip_expr[@]}"} -size +"$((MIN_SIZE_BYTES / 1024))"k -print0 2> /dev/null
   done
 )
 flush_batch

@@ -52,6 +52,10 @@ run_report config
 expect_row config "Cache,$custom,0,1"
 expect_no config "$cloudkit"
 
+printf '%s\n' 'CLOUD_CACHE_DIRS=()' > "$home/.config/mac-diskspace-guard/config"
+run_report empty
+expect_no empty "Cache,"
+
 if [[ "$failures" -ne 0 ]]; then
   echo "$failures check(s) failed"
   exit 1

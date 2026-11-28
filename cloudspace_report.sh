@@ -8,7 +8,7 @@ if [[ -r "$CONFIG_FILE" ]]; then
 fi
 # Local caches and databases cloud clients keep outside their synced folders.
 # These do not show up in the provider rows. Missing paths are skipped.
-if [[ -z "${CLOUD_CACHE_DIRS+set}" ]]; then
+if ! declare -p CLOUD_CACHE_DIRS > /dev/null 2>&1; then
   CLOUD_CACHE_DIRS=(
     "$HOME/Library/Caches/CloudKit"
     "$HOME/Library/Application Support/CloudDocs"
@@ -88,7 +88,7 @@ if [[ -d "$CLOUDSTORAGE" ]]; then
   done < <(find "$CLOUDSTORAGE" -mindepth 1 -maxdepth 1 -type d -print0 2> /dev/null)
 fi
 
-for c in "${CLOUD_CACHE_DIRS[@]}"; do
+for c in ${CLOUD_CACHE_DIRS[@]+"${CLOUD_CACHE_DIRS[@]}"}; do
   report_dir "Cache" "$c"
 done
 

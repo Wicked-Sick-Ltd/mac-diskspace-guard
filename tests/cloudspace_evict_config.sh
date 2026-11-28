@@ -66,6 +66,23 @@ printf '%s\n' 'MIN_SIZE_MB=0' 'SCAN_DIRS=("$HOME/Elsewhere")' > "$conf"
 run_evict
 expect_evicted "config scan dirs" "$other/far.bin"
 
+# shellcheck disable=SC2016
+printf '%s\n' 'MIN_SIZE_MB=010' 'SCAN_DIRS=("$HOME/Elsewhere")' > "$conf"
+run_evict
+expect_evicted "zero-padded floor is decimal (9 MiB file is under 10)"
+
+printf '%s\n' 'MIN_SIZE_MB=0' 'MAX_EVICT=0' > "$conf"
+run_evict
+expect_evicted "MAX_EVICT=0 evicts nothing"
+
+printf '%s\n' 'MIN_SIZE_MB=0' 'SCAN_DIRS=()' > "$conf"
+run_evict
+expect_evicted "empty SCAN_DIRS scans nothing"
+
+printf '%s\n' 'MIN_SIZE_MB=0' 'SKIP_PATTERNS=()' > "$conf"
+run_evict
+expect_evicted "empty SKIP_PATTERNS skips nothing" "$cloud/big.bin" "$cloud/mid.bin" "$cloud/small.bin"
+
 printf '%s\n' 'MAX_EVICT=lots' > "$conf"
 run_evict
 if [[ "$status" -ne 2 ]] || ! grep -qF "MAX_EVICT must be a whole number" "$tmp/stderr"; then

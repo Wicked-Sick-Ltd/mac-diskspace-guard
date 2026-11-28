@@ -108,6 +108,7 @@ for setting in THRESHOLD_GB THRESHOLD_FREE_PCT COOLDOWN_MINUTES SETTLE_SECONDS; 
     log "ERROR: $setting must be a whole number (got '${!setting}'); no action." >&2
     exit 2
   fi
+  printf -v "$setting" '%d' "$((10#${!setting}))" # 010 is ten, not octal eight
 done
 
 before_free_gb="$(human_free)"
