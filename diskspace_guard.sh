@@ -140,7 +140,9 @@ log "ALERT: thresholds crossed — starting cleanup."
 
 # --- Step 1: Empty user Trash (safe) ---
 if [[ "$RUN_EMPTY_TRASH" -eq 1 ]]; then
-  if [[ -d "$HOME/.Trash" ]]; then
+  if [[ -d "$HOME/.Trash" ]] && ! ls "$HOME/.Trash" > /dev/null 2>&1; then
+    log "No access to Trash; give /bin/bash Full Disk Access (see Permissions in the README)."
+  elif [[ -d "$HOME/.Trash" ]]; then
     TRASH_BEFORE=$(du -sk "$HOME/.Trash" 2> /dev/null | awk '{print $1}' || true)
     rm -rf "$HOME/.Trash/"* "$HOME/.Trash/".* 2> /dev/null || true
     TRASH_AFTER=$(du -sk "$HOME/.Trash" 2> /dev/null | awk '{print $1}' || true)

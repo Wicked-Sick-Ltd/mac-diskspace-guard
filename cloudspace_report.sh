@@ -55,10 +55,16 @@ report_dir() {
   local name="$1"
   local path="$2"
   if [[ -d "$path" ]]; then
+    # launchd jobs without Full Disk Access cannot read most cloud folders.
+    if ! ls "$path" > /dev/null 2>&1; then
+      emit "$name,$path,no access,"
+      return 0
+    fi
     # On-disk footprint (materialized bytes). Fast estimate: du -sk
     local kb items
     kb=$(du_kb "$path")
-    items=$(find "$path" -xdev -type f -print 2> /dev/null | wc -l | tr -d ' ')
+    # find exits non-zero on any unreadable subfolder; keep the partial count.
+    items=$(find "$path" -xdev -type f -print 2> /dev/null | wc -l | tr -d ' ') || true
     local gb=$((kb / 1024 / 1024))
     emit "$name,$path,$gb,$items"
   fi
@@ -81,9 +87,13 @@ if [[ -d "$CLOUDSTORAGE" ]]; then
     [[ "$d" == "$DROPBOX_GUESS" ]] && continue
     [[ "$d" == "$ICLOUD" ]] && continue
     append_log "FileProvider,$d,"
+    if ! ls "$d" > /dev/null 2>&1; then
+      emit "no access,"
+      continue
+    fi
     kb=$(du_kb "$d")
     gb=$((kb / 1024 / 1024))
-    items=$(find "$d" -xdev -type f -print 2> /dev/null | wc -l | tr -d ' ')
+    items=$(find "$d" -xdev -type f -print 2> /dev/null | wc -l | tr -d ' ') || true
     emit "$gb,$items"
   done < <(find "$CLOUDSTORAGE" -mindepth 1 -maxdepth 1 -type d -print0 2> /dev/null)
 fi

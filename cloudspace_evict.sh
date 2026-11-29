@@ -151,6 +151,17 @@ flush_batch() {
   BATCH=()
 }
 
+# launchd jobs without Full Disk Access cannot read cloud folders, and find
+# would quietly skip them. Depth 2 reaches each provider under CloudStorage.
+blocked=$(
+  for root in ${SCAN_DIRS[@]+"${SCAN_DIRS[@]}"}; do
+    if [[ -d "$root" ]]; then find "$root" -maxdepth 2 -type d 2>&1 > /dev/null || true; fi
+  done | grep -cE 'Operation not permitted|Permission denied'
+) || true
+if [[ "${blocked:-0}" -gt 0 ]]; then
+  log "No access to $blocked cloud folder(s); give /bin/bash Full Disk Access (see Permissions in the README)."
+fi
+
 # Stream candidates (Bash 3.2-compatible null-delimited read)
 while IFS= read -r -d '' entry; do
   BATCH+=("$entry")
@@ -160,7 +171,8 @@ while IFS= read -r -d '' entry; do
 done < <(
   for root in ${SCAN_DIRS[@]+"${SCAN_DIRS[@]}"}; do
     [[ -d "$root" ]] || continue
-    find "$root" -xdev -type f ${skip_expr[@]+"${skip_expr[@]}"} -size +"$((MIN_SIZE_BYTES / 1024))"k -print0 2> /dev/null
+    # This subshell inherits set -e: one unreadable folder must not end the scan.
+    find "$root" -xdev -type f ${skip_expr[@]+"${skip_expr[@]}"} -size +"$((MIN_SIZE_BYTES / 1024))"k -print0 2> /dev/null || true
   done
 )
 flush_batch
