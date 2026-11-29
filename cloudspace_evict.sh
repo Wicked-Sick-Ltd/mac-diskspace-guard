@@ -41,6 +41,8 @@ for setting in MIN_SIZE_MB MAX_EVICT; do
   printf -v "$setting" '%d' "$((10#${!setting}))" # 010 is ten, not octal eight
 done
 MIN_SIZE_BYTES=$((MIN_SIZE_MB * 1024 * 1024))
+# Built from evict_item.swift next to this script by `make install-cloud` or Homebrew.
+EVICT_HELPER="${EVICT_HELPER:-$(dirname "$0")/evict-item}"
 # Paths sized per stat invocation
 STAT_BATCH=256
 
@@ -63,9 +65,12 @@ require() {
   }
 }
 
-require fileproviderctl
 require find
 require stat
+if [[ "$APPLY" -eq 1 && ! -x "$EVICT_HELPER" ]]; then
+  log "Missing eviction helper $EVICT_HELPER; run make install-cloud."
+  exit 1
+fi
 
 if [[ "$MAX_EVICT" -eq 0 ]]; then
   log "MAX_EVICT is 0; nothing to evict."
@@ -196,12 +201,12 @@ for ((i = 0; i < N; i++)); do
   mb=$((sz / 1024 / 1024))
   log "Candidate: ${mb}MB — $f"
   if [[ "$APPLY" -eq 1 ]]; then
-    if fileproviderctl evict "$f" > /dev/null 2>&1; then
+    if err=$("$EVICT_HELPER" "$f" 2>&1); then
       log "  Evicted."
       TOTAL=$((TOTAL + sz))
       COUNT=$((COUNT + 1))
     else
-      log "  Evict failed (maybe not a FileProvider file)."
+      log "  Evict failed: $err"
     fi
   fi
 done

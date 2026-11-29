@@ -22,7 +22,7 @@ A launchagent and script to check for disk space running out and take remedial a
 Run commands from the repository root unless the component documentation says otherwise. Configure local dependencies and test services before application tests.
 
 - `bash -n cloudspace_evict.sh` — check shell syntax without running operational actions.
-- `make test` — runs `tests/*.sh` under `/bin/bash` 3.2 against a temporary `$HOME` with stubbed `df`, `du`, `osascript` and `fileproviderctl`. Safe to run; never run the scripts themselves against your real home.
+- `make test` — runs `tests/*.sh` under `/bin/bash` 3.2 against a temporary `$HOME` with stubbed `df`, `du`, `osascript` and eviction helper (`tests/evict_item_helper.sh` compiles the real `evict_item.swift` and runs it only on a local temp file). Safe to run; never run the scripts themselves against your real home.
 - Settings are documented in `config.example`; keep it in step with the defaults in the scripts.
 
 ## Cloud agent environment

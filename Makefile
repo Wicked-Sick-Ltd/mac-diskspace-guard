@@ -12,6 +12,7 @@ install-cloud: install-config
 	mkdir -p ~/bin ~/Library/LaunchAgents ~/Library/Logs
 	cp cloudspace_report.sh cloudspace_evict.sh ~/bin/
 	chmod +x ~/bin/cloudspace_report.sh ~/bin/cloudspace_evict.sh
+	swiftc -O -o ~/bin/evict-item evict_item.swift
 	sed "s|\$${HOME}|$(HOME)|g" com.craig.cloudspace-report.plist > ~/Library/LaunchAgents/com.craig.cloudspace-report.plist
 	launchctl unload ~/Library/LaunchAgents/com.craig.cloudspace-report.plist 2>/dev/null || true
 	launchctl load  ~/Library/LaunchAgents/com.craig.cloudspace-report.plist
@@ -26,7 +27,7 @@ uninstall:
 	launchctl unload ~/Library/LaunchAgents/com.craig.cloudspace-report.plist 2>/dev/null || true
 	rm -f ~/Library/LaunchAgents/com.craig.diskspace-guard.plist
 	rm -f ~/Library/LaunchAgents/com.craig.cloudspace-report.plist
-	rm -f ~/bin/diskspace_guard.sh ~/bin/cloudspace_report.sh ~/bin/cloudspace_evict.sh
+	rm -f ~/bin/diskspace_guard.sh ~/bin/cloudspace_report.sh ~/bin/cloudspace_evict.sh ~/bin/evict-item
 
 # Every test uses a temp HOME and stubs; none touches real files. Runs under
 # /bin/bash 3.2, the shell launchd uses.

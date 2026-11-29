@@ -2,7 +2,7 @@
 # Regression test: cloudspace_evict.sh must keep each candidate file path whole.
 # Candidates are streamed and kept in memory (the top 50), not written out as
 # size<TAB>path lines. A newline in a synced file name must still be one path
-# passed to fileproviderctl, and must not be evaluated by $(( )).
+# passed to the eviction helper, and must not be evaluated by $(( )).
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,12 +17,11 @@ evicted="$tmp/evicted"
 mkdir -p "$tmp/bin" "$cloud"
 : > "$evicted"
 
-cat > "$tmp/bin/fileproviderctl" << EOF
+cat > "$tmp/bin/evict-item" << EOF
 #!/usr/bin/env bash
-if [[ "\$1" == "evict" ]]; then printf '%s\0' "\$2" >> "$evicted"; fi
-exit 0
+printf '%s\0' "\$1" >> "$evicted"
 EOF
-chmod +x "$tmp/bin/fileproviderctl"
+chmod +x "$tmp/bin/evict-item"
 
 # shellcheck disable=SC2016
 names=(
@@ -39,7 +38,7 @@ done
 failures=0
 (
   cd "$tmp"
-  HOME="$fake_home" LOGFILE="$tmp/evict.log" PATH="$tmp/bin:$PATH" \
+  HOME="$fake_home" LOGFILE="$tmp/evict.log" EVICT_HELPER="$tmp/bin/evict-item" \
     bash "$SCRIPT" --apply > /dev/null 2>&1
 ) || {
   echo "FAIL: cloudspace_evict.sh exited non-zero"
