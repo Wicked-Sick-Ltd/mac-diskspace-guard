@@ -1,6 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+CONFIG_FILE="${CONFIG_FILE:-$HOME/.config/mac-diskspace-guard/config}"
+if [[ -r "$CONFIG_FILE" ]]; then
+  # shellcheck source=/dev/null
+  source "$CONFIG_FILE"
+fi
+# Local caches and databases cloud clients keep outside their synced folders.
+# These do not show up in the provider rows. Missing paths are skipped.
+if ! declare -p CLOUD_CACHE_DIRS > /dev/null 2>&1; then
+  CLOUD_CACHE_DIRS=(
+    "$HOME/Library/Caches/CloudKit"
+    "$HOME/Library/Application Support/CloudDocs"
+    "$HOME/Library/Application Support/Google/DriveFS"
+    "$HOME/Library/Application Support/Dropbox"
+    "$HOME/Library/Group Containers/UBF8T346G9.OneDriveSyncClientSuite"
+    "$HOME/Library/Containers/com.microsoft.OneDrive-mac"
+  )
+fi
+
 LOGFILE="${LOGFILE:-$HOME/Library/Logs/cloudspace-report.log}"
 TS="$(date '+%Y-%m-%d %H:%M:%S')"
 # Log appends are best-effort: LOGFILE usually sits on the volume being
@@ -69,6 +87,10 @@ if [[ -d "$CLOUDSTORAGE" ]]; then
     emit "$gb,$items"
   done < <(find "$CLOUDSTORAGE" -mindepth 1 -maxdepth 1 -type d -print0 2> /dev/null)
 fi
+
+for c in ${CLOUD_CACHE_DIRS[@]+"${CLOUD_CACHE_DIRS[@]}"}; do
+  report_dir "Cache" "$c"
+done
 
 # Mountain Duck mounts typically appear in /Volumes/<Name>
 if mount | grep -qi "mountainduck"; then
