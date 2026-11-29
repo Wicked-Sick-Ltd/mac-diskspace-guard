@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # cloudspace_evict.sh takes its size floor, per-run limit and scan list from
-# the config file, and refuses non-numeric limits. fileproviderctl is a stub.
+# the config file, and refuses non-numeric limits. The eviction helper is a stub.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -14,12 +14,11 @@ cloud="$home/Library/CloudStorage/Dropbox"
 other="$home/Elsewhere"
 conf="$home/.config/mac-diskspace-guard/config"
 mkdir -p "$tmp/bin" "$cloud" "$other" "$(dirname "$conf")"
-cat > "$tmp/bin/fileproviderctl" << EOF
+cat > "$tmp/bin/evict-item" << EOF
 #!/usr/bin/env bash
-[[ "\$1" == evict ]] && printf '%s\n' "\$2" >> "$tmp/evicted"
-exit 0
+printf '%s\n' "\$1" >> "$tmp/evicted"
 EOF
-chmod +x "$tmp/bin/fileproviderctl"
+chmod +x "$tmp/bin/evict-item"
 # Sparse files: 5 MiB, 3 MiB and 1 MiB. dd works on macOS and Linux.
 for spec in big:5 mid:3 small:1; do
   dd if=/dev/zero of="$cloud/${spec%%:*}.bin" bs=1 count=0 seek=$((${spec#*:} * 1024 * 1024)) 2> /dev/null
@@ -31,8 +30,8 @@ status=0
 run_evict() {
   : > "$tmp/evicted"
   status=0
-  HOME="$home" LOGFILE="$tmp/evict.log" PATH="$tmp/bin:$PATH" \
-    bash "$SCRIPT" --apply > /dev/null 2> "$tmp/stderr" || status=$?
+  HOME="$home" LOGFILE="$tmp/evict.log" EVICT_HELPER="${helper:-$tmp/bin/evict-item}" \
+    bash "$SCRIPT" "${mode:---apply}" > /dev/null 2> "$tmp/stderr" || status=$?
 }
 expect_evicted() {
   local name="$1"
@@ -90,6 +89,41 @@ if [[ "$status" -ne 2 ]] || ! grep -qF "MAX_EVICT must be a whole number" "$tmp/
   failures=$((failures + 1))
 else
   echo "ok   [non-numeric limit]"
+fi
+
+# The helper is only needed to apply; a dry run lists candidates without it.
+printf '%s\n' 'MIN_SIZE_MB=0' > "$conf"
+helper="$tmp/no-such-helper"
+run_evict
+if [[ "$status" -ne 1 ]] || ! grep -qF "Missing eviction helper" "$tmp/evict.log"; then
+  echo "FAIL [missing helper stops --apply]: exit $status"
+  failures=$((failures + 1))
+else
+  echo "ok   [missing helper stops --apply]"
+fi
+mode=--dry-run
+run_evict
+expect_evicted "dry run needs no helper"
+mode=
+printf '%s\n' 'MAX_EVICT=0' > "$conf"
+run_evict
+expect_evicted "MAX_EVICT=0 needs no helper"
+
+# A helper failure is logged with its reason and does not stop the run.
+cat > "$tmp/bin/refuse" << 'EOF'
+#!/usr/bin/env bash
+echo "$1: not uploaded yet" >&2
+exit 1
+EOF
+chmod +x "$tmp/bin/refuse"
+printf '%s\n' 'MIN_SIZE_MB=0' > "$conf"
+helper="$tmp/bin/refuse"
+run_evict
+if [[ "$status" -ne 0 ]] || ! grep -qF "Evict failed: $cloud/big.bin: not uploaded yet" "$tmp/evict.log"; then
+  echo "FAIL [helper failure logged]: exit $status"
+  failures=$((failures + 1))
+else
+  echo "ok   [helper failure logged]"
 fi
 
 if [[ "$failures" -ne 0 ]]; then

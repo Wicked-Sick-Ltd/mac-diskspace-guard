@@ -11,7 +11,8 @@ class MacDiskspaceGuard < Formula
   depends_on :macos
 
   def install
-    bin.install "diskspace_guard.sh", "cloudspace_evict.sh", "cloudspace_report.sh"
+    system "swiftc", "-O", "-o", "evict-item", "evict_item.swift"
+    bin.install "diskspace_guard.sh", "cloudspace_evict.sh", "cloudspace_report.sh", "evict-item"
     pkgshare.install "config.example"
   end
 

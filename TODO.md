@@ -5,5 +5,5 @@
 - [x] Support for configurable notification text (`NOTIFY_MESSAGE`, `NOTIFY_TITLE`, `NOTIFY`)
 - [x] Add unit tests for disk usage checks (`tests/diskspace_guard_thresholds.sh`)
 - [x] Homebrew formula for easier install (`Formula/mac-diskspace-guard.rb`, HEAD-only)
-- [ ] Replace cloud eviction: `fileproviderctl evict` no longer exists on recent macOS
+- [x] Replace cloud eviction: `fileproviderctl evict` no longer exists on recent macOS (`evict_item.swift`)
 - [ ] Tag a release so the Homebrew formula can install a stable version

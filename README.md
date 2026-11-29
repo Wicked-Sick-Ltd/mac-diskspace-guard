@@ -6,7 +6,7 @@ Early warning + auto-cleanup for macOS so you **don’t** hit zero free disk spa
 - Auto-tidy **Trash, caches, Xcode DerivedData**
 - Thin **Time Machine local snapshots**
 - Optionally trigger **CleanMyMac X** Smart Cleanup
-- (When still tight) **Evict** largest *materialized* cloud files (iCloud, Dropbox, Google Drive, OneDrive) via `fileproviderctl` — **currently broken on recent macOS**, see [Known issues](#known-issues)
+- (When still tight) **Evict** largest *materialized* cloud files (iCloud, Dropbox, Google Drive, OneDrive) with a small Swift helper, `evict-item` (built from `evict_item.swift` on install). Files stay in the cloud and download again when opened
 - Optional hourly **cloud footprint report** (iCloud/Dropbox/GDrive/OneDrive, their local cache folders, and `/Volumes` mounts like Mountain Duck)
 - Every threshold and cleanup step is set in one [config file](#configuration)
 
@@ -15,7 +15,8 @@ Early warning + auto-cleanup for macOS so you **don’t** hit zero free disk spa
 ## Quick Start
 
 **Requirements**
-- macOS 12+
+- macOS 12+ (eviction confirmed on macOS 27.2)
+- Xcode Command Line Tools (`xcode-select --install`) for `make install-cloud`, which compiles the eviction helper with `swiftc`
 - Optional: iStat Menus for nice UI alerts
 - Optional: CleanMyMac X (the guard will try to run Smart Cleanup)
 
@@ -98,7 +99,7 @@ No secret environment variables are required.
 make test
 ```
 
-Runs every `tests/*.sh` under `/bin/bash` 3.2 (the shell launchd uses). Each test builds a temporary `$HOME` and stubs `df`, `du`, `osascript` and `fileproviderctl`, so nothing real is deleted or evicted. CI runs the same target on macOS. `tests/cloudspace_report_df_failure.sh` needs passwordless `sudo` to create a folder in `/Volumes`; it fails locally without it.
+Runs every `tests/*.sh` under `/bin/bash` 3.2 (the shell launchd uses). Each test builds a temporary `$HOME` and stubs `df`, `du`, `osascript` and the eviction helper, so nothing real is deleted or evicted. `tests/evict_item_helper.sh` compiles the real helper and only points it at a local temp file. CI runs the same target on macOS. `tests/cloudspace_report_df_failure.sh` needs passwordless `sudo` to create a folder in `/Volumes`; it fails locally without it.
 
 ---
 
@@ -140,7 +141,7 @@ Non-numeric thresholds or limits stop the script before it changes anything.
 
 ## Known issues
 
-* **Cloud eviction does not work on recent macOS.** `cloudspace_evict.sh` calls `fileproviderctl evict`, and that subcommand is gone (absent on macOS 27.2; `brctl evict` is gone too). Every candidate is logged as "Evict failed". Set `RUN_CLOUD_EVICT=0` to skip the step until it is replaced.
+* **Eviction only works on files that have finished uploading.** The helper uses Apple's `FileManager.evictUbiquitousItem(at:)`, confirmed on iCloud Drive and Google Drive (macOS 27.2). A file still uploading, or in a provider that does not support eviction, is logged as "Evict failed: <reason>" and skipped. (`fileproviderctl evict`, which earlier versions used, no longer exists.)
 * **CleanMyMac has no documented AppleScript or CLI for Smart Scan**, so the guard can only open the app.
 
 ---
