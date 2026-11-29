@@ -105,6 +105,9 @@ mode=--dry-run
 run_evict
 expect_evicted "dry run needs no helper"
 mode=
+printf '%s\n' 'MAX_EVICT=0' > "$conf"
+run_evict
+expect_evicted "MAX_EVICT=0 needs no helper"
 
 # A helper failure is logged with its reason and does not stop the run.
 cat > "$tmp/bin/refuse" << 'EOF'
@@ -113,6 +116,7 @@ echo "$1: not uploaded yet" >&2
 exit 1
 EOF
 chmod +x "$tmp/bin/refuse"
+printf '%s\n' 'MIN_SIZE_MB=0' > "$conf"
 helper="$tmp/bin/refuse"
 run_evict
 if [[ "$status" -ne 0 ]] || ! grep -qF "Evict failed: $cloud/big.bin: not uploaded yet" "$tmp/evict.log"; then

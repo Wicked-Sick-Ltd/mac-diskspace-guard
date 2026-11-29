@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # evict_item.swift compiles, needs at least one path, and refuses a file that
 # is not in a cloud folder, naming it on stderr. Nothing is evicted: the only
-# file it is pointed at is a local temp file. Skipped without swiftc.
+# file it is pointed at is a local temp file. Skipped off macOS or without swiftc.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-if ! command -v swiftc > /dev/null 2>&1; then
-  echo "skipped: swiftc not found"
+if [[ "$(uname -s)" != Darwin ]] || ! command -v swiftc > /dev/null 2>&1; then
+  echo "skipped: needs macOS and swiftc"
   exit 0
 fi
 

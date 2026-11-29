@@ -67,14 +67,13 @@ require() {
 
 require find
 require stat
-if [[ "$APPLY" -eq 1 && ! -x "$EVICT_HELPER" ]]; then
-  log "Missing eviction helper $EVICT_HELPER; run make install-cloud."
-  exit 1
-fi
-
 if [[ "$MAX_EVICT" -eq 0 ]]; then
   log "MAX_EVICT is 0; nothing to evict."
   exit 0
+fi
+if [[ "$APPLY" -eq 1 && ! -x "$EVICT_HELPER" ]]; then
+  log "Missing eviction helper $EVICT_HELPER; run make install-cloud."
+  exit 1
 fi
 
 log "Starting eviction scan (min-size: $((MIN_SIZE_BYTES / 1024 / 1024))MB, max: $MAX_EVICT, apply:$APPLY)"
