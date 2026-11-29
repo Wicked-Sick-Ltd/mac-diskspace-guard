@@ -86,15 +86,14 @@ if [[ -d "$CLOUDSTORAGE" ]]; then
   while IFS= read -r -d '' d; do
     [[ "$d" == "$DROPBOX_GUESS" ]] && continue
     [[ "$d" == "$ICLOUD" ]] && continue
-    append_log "FileProvider,$d,"
     if ! ls "$d" > /dev/null 2>&1; then
-      emit "no access,"
+      emit "FileProvider,$d,no access,"
       continue
     fi
     kb=$(du_kb "$d")
     gb=$((kb / 1024 / 1024))
     items=$(find "$d" -xdev -type f -print 2> /dev/null | wc -l | tr -d ' ') || true
-    emit "$gb,$items"
+    emit "FileProvider,$d,$gb,$items"
   done < <(find "$CLOUDSTORAGE" -mindepth 1 -maxdepth 1 -type d -print0 2> /dev/null)
 fi
 

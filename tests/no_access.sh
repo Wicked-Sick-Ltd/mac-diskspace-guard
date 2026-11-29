@@ -37,6 +37,8 @@ HOME="$home" LOGFILE="$tmp/report.log" bash "$REPO_ROOT/cloudspace_report.sh" > 
 grep -qxF "iCloud,$icloud,no access," "$tmp/report.log" || fail "no iCloud 'no access' row"
 grep -qxF "GoogleDrive,$gdrive,no access," "$tmp/report.log" || fail "no GoogleDrive 'no access' row"
 grep -qxF "Cache,$cache,0,1" "$tmp/report.log" || fail "report stopped before the Cache rows"
+HOME="$home" LOGFILE=/dev/null bash "$REPO_ROOT/cloudspace_report.sh" 2> /dev/null > "$tmp/report.out" || true
+grep -qxF "FileProvider,$gdrive,no access," "$tmp/report.out" || fail "stdout row lacks the blocked provider's name"
 
 # Evict
 printf '%s\n' '#!/usr/bin/env bash' "printf '%s\n' \"\$1\" >> \"$tmp/evicted\"" > "$tmp/bin/evict-item"
