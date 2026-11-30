@@ -22,7 +22,7 @@ Early warning + auto-cleanup for macOS so you **don’t** hit zero free disk spa
 
 **Permissions**
 - No `sudo` required. The scripts run as your user.
-- First run from Terminal may prompt access; granting Terminal **Full Disk Access** helps on some setups.
+- **Full Disk Access is needed for the Trash and cloud folders.** The LaunchAgents run `/bin/bash`, and macOS blocks it from `~/.Trash`, iCloud Drive and every `~/Library/CloudStorage` provider unless it has Full Disk Access. Without it the guard logs "No access to Trash", eviction logs "No access to N cloud folder(s)", and report rows say `no access`; caches, Xcode DerivedData and snapshots still work. To grant it: System Settings → Privacy & Security → Full Disk Access → **+**, press ⌘⇧G, enter `/bin/bash`. This applies to every script `/bin/bash` runs, not just these.
 
 **PATH**
 - The LaunchAgents use `/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin`. The scripts only need tools that ship with macOS.
