@@ -45,10 +45,12 @@
 #  "$HOME/Library/Mobile Documents/com~apple~CloudDocs"
 #  "$HOME/Library/CloudStorage"
 #)
-# find -path patterns, relative to $HOME, never evicted.
+# find -path globs, relative to $HOME (* matches across '/'). Files inside
+# these folders are never evicted. A pattern that names only the folder
+# matches the directory, which -type f excludes.
 #SKIP_PATTERNS=(
-#  "/Library/CloudStorage/.*Caches"
-#  "/Library/Mobile Documents/com~apple~CloudDocs/Important"
+#  "/Library/CloudStorage/*Caches/*"
+#  "/Library/Mobile Documents/com~apple~CloudDocs/Important/*"
 #)
 
 # --- Cloud footprint report (cloudspace_report.sh) ---

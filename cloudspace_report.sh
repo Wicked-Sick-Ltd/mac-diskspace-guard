@@ -85,7 +85,6 @@ done < <(find "$CLOUDSTORAGE" -mindepth 1 -maxdepth 1 -type d -iname '*OneDrive*
 if [[ -d "$CLOUDSTORAGE" ]]; then
   while IFS= read -r -d '' d; do
     [[ "$d" == "$DROPBOX_GUESS" ]] && continue
-    [[ "$d" == "$ICLOUD" ]] && continue
     if ! ls "$d" > /dev/null 2>&1; then
       emit "FileProvider,$d,no access,"
       continue

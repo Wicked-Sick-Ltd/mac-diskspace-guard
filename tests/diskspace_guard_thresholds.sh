@@ -145,8 +145,11 @@ check "no cooldown" not_logged "Cooldown"
 finish
 
 start "trash emptied when enabled"
+: > "$home/.Trash/.hidden"
 run_guard 10 50 RUN_EMPTY_TRASH=1
 check "trash file removed" test ! -e "$home/.Trash/old-file"
+check "hidden trash file removed" test ! -e "$home/.Trash/.hidden"
+check "trash directory kept" test -d "$home/.Trash"
 finish
 
 start "trash kept when config disables it"
