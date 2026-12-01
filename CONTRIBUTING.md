@@ -1,29 +1,20 @@
 # Contributing to mac-diskspace-guard
 
-Thanks for considering contributing! 🎉
+## Checks
 
-## How to contribute
-1. Fork the repo and create your branch:
+Run these from the repository root before opening a pull request. They match CI.
 
-<pre>git checkout -b feature/my-new-feature</pre>
+```bash
+bash -n cloudspace_evict.sh cloudspace_report.sh diskspace_guard.sh .cursor/install.sh
+shellcheck -x diskspace_guard.sh cloudspace_*.sh tests/*.sh .cursor/install.sh
+shfmt -d -i 2 -ci -sr -bn .
+make test
+```
 
-2. Make changes and commit:
+`make test` runs every `tests/*.sh` under `/bin/bash` 3.2 (the shell launchd uses). Each test uses a temporary `$HOME` and stubs `df`, `du`, `osascript` and the eviction helper. Never run `diskspace_guard.sh`, `cloudspace_evict.sh`, or `cloudspace_report.sh` against a real home directory: they can delete Trash, caches, and Xcode DerivedData, thin Time Machine local snapshots, or evict cloud files.
 
-<pre>git commit -am 'Add some feature'</pre>
+Add a `tests/*.sh` case for behaviour changes. Keep the style of the existing scripts, and update the README when behaviour changes.
 
-3. Push to your branch:
-  
-<pre>git push origin feature/my-new-feature</pre>
+## Questions
 
-4. Open a Pull Request.
-
-## Guidelines
-
-- Keep code style consistent with existing scripts.
-- Write clear commit messages.
-- Update the README if you add/change functionality.
-- Run `make test` before submitting, and add a `tests/*.sh` case for behaviour changes.
-
-## Questions?
-
-Open an [issue](../../issues) and let’s discuss!
+Open an [issue](/issues).

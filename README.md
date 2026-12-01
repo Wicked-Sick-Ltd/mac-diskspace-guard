@@ -5,7 +5,7 @@ Early warning + auto-cleanup for macOS so you **don’t** hit zero free disk spa
 - Warn with iStat Menus (recommended) or just use this agent’s thresholds
 - Auto-tidy **Trash, caches, Xcode DerivedData**
 - Thin **Time Machine local snapshots**
-- Optionally trigger **CleanMyMac X** Smart Cleanup
+- Optionally open **CleanMyMac X** (the guard can only open the app)
 - (When still tight) **Evict** largest *materialized* cloud files (iCloud, Dropbox, Google Drive, OneDrive) with a small Swift helper, `evict-item` (built from `evict_item.swift` on install). Files stay in the cloud and download again when opened
 - Optional hourly **cloud footprint report** (iCloud/Dropbox/GDrive/OneDrive, their local cache folders, and `/Volumes` mounts like Mountain Duck)
 - Every threshold and cleanup step is set in one [config file](#configuration)
@@ -18,7 +18,7 @@ Early warning + auto-cleanup for macOS so you **don’t** hit zero free disk spa
 - macOS 12+ (eviction confirmed on macOS 27.2)
 - Xcode Command Line Tools (`xcode-select --install`) for `make install-cloud`, which compiles the eviction helper with `swiftc`
 - Optional: iStat Menus for nice UI alerts
-- Optional: CleanMyMac X (the guard will try to run Smart Cleanup)
+- Optional: CleanMyMac X (the guard can only open the app)
 
 **Permissions**
 - No `sudo` required. The scripts run as your user.
@@ -59,9 +59,9 @@ cp diskspace_guard.sh ~/bin/
 chmod +x ~/bin/diskspace_guard.sh
 sed "s|\${HOME}|$HOME|g" com.craig.diskspace-guard.plist > ~/Library/LaunchAgents/com.craig.diskspace-guard.plist
 
-# load / reload
-launchctl unload ~/Library/LaunchAgents/com.craig.diskspace-guard.plist 2>/dev/null || true
-launchctl load  ~/Library/LaunchAgents/com.craig.diskspace-guard.plist
+# reload
+launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.craig.diskspace-guard.plist || true
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.craig.diskspace-guard.plist
 
 # (optional) check it runs; thresholds of 0 never trigger a cleanup
 bash -lc '~/bin/diskspace_guard.sh --threshold-gb 0 --percent-free 0'
@@ -74,7 +74,7 @@ bash -lc '~/bin/diskspace_guard.sh --threshold-gb 0 --percent-free 0'
 
 Cursor Cloud Agent VMs are Linux. They can edit this repo and run lint and syntax checks. They cannot load LaunchAgents.
 
-`.cursor/install.sh` (run from `.cursor/environment.json`) installs `shellcheck`, `shfmt`, `bats`, and `plistutil`. It does not copy scripts into `~/bin` or `~/Library/LaunchAgents`.
+`.cursor/install.sh` (run from `.cursor/environment.json`) installs `shellcheck` and `shfmt`. It does not copy scripts into `~/bin` or `~/Library/LaunchAgents`.
 
 `make install`, `make install-cloud`, and `make uninstall` call `launchctl` and write under the home directory. Those targets are macOS-only and cannot run on the Linux VM. Do not execute `diskspace_guard.sh`, `cloudspace_evict.sh`, or `cloudspace_report.sh` on the VM either: they can delete Trash, caches, Xcode DerivedData, Time Machine local snapshots, or evict cloud files.
 
@@ -84,7 +84,7 @@ Safe checks on Linux:
 for f in diskspace_guard.sh cloudspace_evict.sh cloudspace_report.sh; do
   bash -n "$f"
 done
-shellcheck -x diskspace_guard.sh cloudspace_*.sh tests/*.sh
+shellcheck -x diskspace_guard.sh cloudspace_*.sh tests/*.sh .cursor/install.sh
 shfmt -d -i 2 -ci -sr -bn .
 make test
 ```
@@ -105,7 +105,7 @@ Runs every `tests/*.sh` under `/bin/bash` 3.2 (the shell launchd uses). Each tes
 
 ## Configuration
 
-All settings live in `~/.config/mac-diskspace-guard/config`, a bash file read by all three scripts. [`config.example`](config.example) lists every setting with its default. No reload is needed: each run reads the file.
+All settings live in `~/.config/mac-diskspace-guard/config`, a bash file read by all three scripts. [`config.example`](config.example) is the commented starting point. It does not include `SETTLE_SECONDS` or `STAMP_FILE`; those two are in the table below. No reload is needed: each run reads the file.
 
 Priority, lowest first: built-in defaults, environment variables, the config file, CLI flags (`--threshold-gb`, `--percent-free`, `--no-trash`, `--no-caches`, `--no-xcode`, `--no-tm`, `--no-cleanmymac`, `--logfile`). Set `CONFIG_FILE` to use another file.
 
@@ -113,6 +113,8 @@ Priority, lowest first: built-in defaults, environment variables, the config fil
 |---|---|---|
 | `THRESHOLD_GB` / `THRESHOLD_FREE_PCT` | `60` / `15` | Clean up when free space is below either |
 | `COOLDOWN_MINUTES` | `60` | Minimum gap between cleanups while the disk stays low; `0` cleans every run |
+| `SETTLE_SECONDS` | `5` | Seconds to wait after a cleanup before reading free space again |
+| `STAMP_FILE` | `~/Library/Application Support/mac-diskspace-guard/last-cleanup` | Timestamp of the last cleanup; the cooldown reads it |
 | `RUN_EMPTY_TRASH` | `1` | Empty `~/.Trash` (cannot be undone) |
 | `RUN_CLEAR_CACHES` | `1` | Delete everything under `~/Library/Caches` |
 | `RUN_PRUNE_XCODE` | `1` | Clear Xcode DerivedData |

@@ -14,4 +14,4 @@ Report issues against the latest default branch. Older releases are assessed ind
 
 ## Development precautions
 
-Keep secrets in approved local environment or secret-store configuration, never in source control. Use isolated test accounts and synthetic data. Preserve authentication, authorization, tenant isolation, and audit controls. Do not test against live infrastructure without explicit authorization for that target.
+Do not put secrets in issues or pull requests. Do not run `diskspace_guard.sh`, `cloudspace_evict.sh`, or `cloudspace_report.sh` against a real home directory.
