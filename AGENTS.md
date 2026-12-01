@@ -19,17 +19,17 @@ A launchagent and script to check for disk space running out and take remedial a
 
 ## Development and Validation
 
-Run commands from the repository root unless the component documentation says otherwise. Configure local dependencies and test services before application tests.
+Run commands from the repository root unless the component documentation says otherwise.
 
-- `bash -n cloudspace_evict.sh` — check shell syntax without running operational actions.
+- `for f in cloudspace_evict.sh cloudspace_report.sh diskspace_guard.sh; do bash -n "$f"; done` — check shell syntax without running operational actions. `bash -n` reads only its first file.
 - `make test` — runs `tests/*.sh` under `/bin/bash` 3.2 against a temporary `$HOME` with stubbed `df`, `du`, `osascript` and eviction helper (`tests/evict_item_helper.sh` compiles the real `evict_item.swift` and runs it only on a local temp file). Safe to run; never run the scripts themselves against your real home.
-- Settings are documented in `config.example`; keep it in step with the defaults in the scripts.
+- Settings are documented in the README settings table and in `config.example`; keep the example in step with the defaults in the scripts.
 
 ## Cloud agent environment
 
-Cloud Agent VMs are Linux. `.cursor/install.sh` installs `shellcheck`, `shfmt`, `bats`, and `plistutil` for editing, linting, and syntax checks.
+Cloud Agent VMs are Linux. `.cursor/install.sh` installs `shellcheck` and `shfmt`.
 
-`make install`, `make install-cloud`, and `make uninstall` call `launchctl` and write into `~/bin` and `~/Library/LaunchAgents`. Those steps are macOS-only and cannot run on the Linux VM. Do not execute `diskspace_guard.sh`, `cloudspace_evict.sh`, or `cloudspace_report.sh` there: they can delete files or evict cloud data. Use `bash -n`, `shellcheck -x`, and `shfmt -d -i 2 -ci -sr -bn .` only. No secret environment variables are required.
+`make install`, `make install-cloud`, and `make uninstall` are macOS-only. Do not execute `diskspace_guard.sh`, `cloudspace_evict.sh`, or `cloudspace_report.sh` on the VM: they can delete files or evict cloud data. The safe checks are in the README [Cloud agent environment](README.md#cloud-agent-environment) section.
 
 ## Coding and Testing
 
