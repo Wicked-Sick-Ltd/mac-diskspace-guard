@@ -5,7 +5,9 @@
 Run these from the repository root before opening a pull request. They match CI.
 
 ```bash
-bash -n cloudspace_evict.sh cloudspace_report.sh diskspace_guard.sh .cursor/install.sh
+for f in cloudspace_evict.sh cloudspace_report.sh diskspace_guard.sh .cursor/install.sh; do
+  bash -n "$f"
+done
 shellcheck -x diskspace_guard.sh cloudspace_*.sh tests/*.sh .cursor/install.sh
 shfmt -d -i 2 -ci -sr -bn .
 make test
@@ -17,4 +19,4 @@ Add a `tests/*.sh` case for behaviour changes. Keep the style of the existing sc
 
 ## Questions
 
-Open an [issue](/issues).
+Open an [issue](https://github.com/Wicked-Sick-Ltd/mac-diskspace-guard/issues).

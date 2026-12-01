@@ -5,8 +5,15 @@ install: install-config
 	cp diskspace_guard.sh ~/bin/
 	chmod +x ~/bin/diskspace_guard.sh
 	sed "s|\$${HOME}|$(HOME)|g" com.craig.diskspace-guard.plist > ~/Library/LaunchAgents/com.craig.diskspace-guard.plist
-	launchctl bootout gui/$$(id -u) ~/Library/LaunchAgents/com.craig.diskspace-guard.plist || true
-	launchctl bootstrap gui/$$(id -u) ~/Library/LaunchAgents/com.craig.diskspace-guard.plist
+	domain="gui/$$(id -u)"; \
+	plist="$$HOME/Library/LaunchAgents/com.craig.diskspace-guard.plist"; \
+	launchctl bootout "$$domain" "$$plist" || true; \
+	ok=0; \
+	for _ in 1 2 3 4 5; do \
+	  if launchctl bootstrap "$$domain" "$$plist"; then ok=1; break; fi; \
+	  sleep 1; \
+	done; \
+	[ "$$ok" -eq 1 ]
 
 install-cloud: install-config
 	mkdir -p ~/bin ~/Library/LaunchAgents ~/Library/Logs
@@ -16,8 +23,15 @@ install-cloud: install-config
 	cp cloudspace_report.sh cloudspace_evict.sh ~/bin/
 	chmod +x ~/bin/cloudspace_report.sh ~/bin/cloudspace_evict.sh
 	sed "s|\$${HOME}|$(HOME)|g" com.craig.cloudspace-report.plist > ~/Library/LaunchAgents/com.craig.cloudspace-report.plist
-	launchctl bootout gui/$$(id -u) ~/Library/LaunchAgents/com.craig.cloudspace-report.plist || true
-	launchctl bootstrap gui/$$(id -u) ~/Library/LaunchAgents/com.craig.cloudspace-report.plist
+	domain="gui/$$(id -u)"; \
+	plist="$$HOME/Library/LaunchAgents/com.craig.cloudspace-report.plist"; \
+	launchctl bootout "$$domain" "$$plist" || true; \
+	ok=0; \
+	for _ in 1 2 3 4 5; do \
+	  if launchctl bootstrap "$$domain" "$$plist"; then ok=1; break; fi; \
+	  sleep 1; \
+	done; \
+	[ "$$ok" -eq 1 ]
 
 # Never overwrites an existing config.
 install-config:

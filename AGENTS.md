@@ -21,7 +21,7 @@ A launchagent and script to check for disk space running out and take remedial a
 
 Run commands from the repository root unless the component documentation says otherwise.
 
-- `bash -n cloudspace_evict.sh cloudspace_report.sh diskspace_guard.sh` — check shell syntax without running operational actions.
+- `for f in cloudspace_evict.sh cloudspace_report.sh diskspace_guard.sh; do bash -n "$f"; done` — check shell syntax without running operational actions. `bash -n` reads only its first file.
 - `make test` — runs `tests/*.sh` under `/bin/bash` 3.2 against a temporary `$HOME` with stubbed `df`, `du`, `osascript` and eviction helper (`tests/evict_item_helper.sh` compiles the real `evict_item.swift` and runs it only on a local temp file). Safe to run; never run the scripts themselves against your real home.
 - Settings are documented in the README settings table and in `config.example`; keep the example in step with the defaults in the scripts.
 

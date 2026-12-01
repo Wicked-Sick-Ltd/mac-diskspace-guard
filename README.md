@@ -59,9 +59,20 @@ cp diskspace_guard.sh ~/bin/
 chmod +x ~/bin/diskspace_guard.sh
 sed "s|\${HOME}|$HOME|g" com.craig.diskspace-guard.plist > ~/Library/LaunchAgents/com.craig.diskspace-guard.plist
 
-# reload
-launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.craig.diskspace-guard.plist || true
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.craig.diskspace-guard.plist
+# reload. bootout can return before the job is gone; bootstrap then
+# fails and the agent stays unloaded, so retry.
+domain="gui/$(id -u)"
+plist=~/Library/LaunchAgents/com.craig.diskspace-guard.plist
+launchctl bootout "$domain" "$plist" || true
+ok=0
+for _ in 1 2 3 4 5; do
+  if launchctl bootstrap "$domain" "$plist"; then
+    ok=1
+    break
+  fi
+  sleep 1
+done
+[ "$ok" -eq 1 ]
 
 # (optional) check it runs; thresholds of 0 never trigger a cleanup
 bash -lc '~/bin/diskspace_guard.sh --threshold-gb 0 --percent-free 0'
@@ -81,7 +92,7 @@ Cursor Cloud Agent VMs are Linux. They can edit this repo and run lint and synta
 Safe checks on Linux:
 
 ```bash
-for f in diskspace_guard.sh cloudspace_evict.sh cloudspace_report.sh; do
+for f in diskspace_guard.sh cloudspace_evict.sh cloudspace_report.sh .cursor/install.sh; do
   bash -n "$f"
 done
 shellcheck -x diskspace_guard.sh cloudspace_*.sh tests/*.sh .cursor/install.sh
