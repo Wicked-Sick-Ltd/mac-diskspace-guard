@@ -18,7 +18,6 @@
   <key>StartInterval</key>
   <integer>3600</integer>
 
-  <!-- Log files (script writes stdout via tee; launchd captures stderr) -->
   <key>StandardOutPath</key>
   <string>/dev/null</string>
   <key>StandardErrorPath</key>

@@ -21,11 +21,12 @@ if ! declare -p SCAN_DIRS > /dev/null 2>&1; then
     "$HOME/Library/CloudStorage"
   )
 fi
-# Skip these (find -path patterns under $HOME). Add dirs you never want evicted.
+# Skip these (find -path globs under $HOME; * matches across '/').
+# The /* matches files inside the folder, which is what -type f selects.
 if ! declare -p SKIP_PATTERNS > /dev/null 2>&1; then
   SKIP_PATTERNS=(
-    "/Library/CloudStorage/.*Caches"
-    "/Library/Mobile Documents/com~apple~CloudDocs/Important"
+    "/Library/CloudStorage/*Caches/*"
+    "/Library/Mobile Documents/com~apple~CloudDocs/Important/*"
   )
 fi
 
@@ -43,8 +44,6 @@ done
 MIN_SIZE_BYTES=$((MIN_SIZE_MB * 1024 * 1024))
 # Built from evict_item.swift next to this script by `make install-cloud` or Homebrew.
 EVICT_HELPER="${EVICT_HELPER:-$(dirname "$0")/evict-item}"
-# Paths sized per stat invocation
-STAT_BATCH=256
 
 APPLY=0
 if [[ "${1:-}" == "--apply" ]]; then
@@ -117,40 +116,6 @@ consider() {
   done
 }
 
-# Sizes one batch with a single stat; if any path in it fails, sizes them one
-# at a time so a single unreadable file only drops itself.
-BATCH=()
-flush_batch() {
-  local n=${#BATCH[@]} out sz f i
-  local -a sizes=()
-  [[ $n -gt 0 ]] || return 0
-  if out=$(stat "${SIZE_FMT[@]}" "${BATCH[@]}" 2> /dev/null); then
-    while [[ -n "$out" ]]; do
-      case "$out" in
-        *$'\n'*)
-          sizes+=("${out%%$'\n'*}")
-          out=${out#*$'\n'}
-          ;;
-        *)
-          sizes+=("$out")
-          out=
-          ;;
-      esac
-    done
-  fi
-  if [[ ${#sizes[@]} -eq $n ]]; then
-    for ((i = 0; i < n; i++)); do
-      [[ ${sizes[i]} =~ ^[0-9]+$ ]] && consider "${sizes[i]}" "${BATCH[i]}"
-    done
-  else
-    for f in "${BATCH[@]}"; do
-      sz=$(stat "${SIZE_FMT[@]}" "$f" 2> /dev/null) || continue
-      [[ $sz =~ ^[0-9]+$ ]] && consider "$sz" "$f"
-    done
-  fi
-  BATCH=()
-}
-
 # launchd jobs without Full Disk Access cannot read cloud folders, and find
 # would quietly skip them. Depth 2 reaches each provider under CloudStorage.
 blocked=$(
@@ -162,12 +127,11 @@ if [[ "${blocked:-0}" -gt 0 ]]; then
   log "No access to $blocked cloud folder(s); give /bin/bash Full Disk Access (see Permissions in the README)."
 fi
 
-# Stream candidates (Bash 3.2-compatible null-delimited read)
+# Stream candidates (Bash 3.2-compatible null-delimited read). find -size
+# already dropped anything under the floor; stat supplies the byte size.
 while IFS= read -r -d '' entry; do
-  BATCH+=("$entry")
-  if [[ ${#BATCH[@]} -ge $STAT_BATCH ]]; then
-    flush_batch
-  fi
+  sz=$(stat "${SIZE_FMT[@]}" "$entry" 2> /dev/null) || continue
+  [[ $sz =~ ^[0-9]+$ ]] && consider "$sz" "$entry"
 done < <(
   for root in ${SCAN_DIRS[@]+"${SCAN_DIRS[@]}"}; do
     [[ -d "$root" ]] || continue
@@ -175,7 +139,6 @@ done < <(
     find "$root" -xdev -type f ${skip_expr[@]+"${skip_expr[@]}"} -size +"$((MIN_SIZE_BYTES / 1024))"k -print0 2> /dev/null || true
   done
 )
-flush_batch
 
 N=${#TOP_SIZES[@]}
 if [[ $N -eq 0 ]]; then
@@ -207,8 +170,6 @@ for ((i = 0; i < N; i++)); do
   sz=${TOP_SIZES[i]}
   f=${TOP_PATHS[i]}
 
-  # Heuristic: only attempt to evict if file seems materialized (has data fork)
-  # If it's already online-only, evict will just be a no-op.
   mb=$((sz / 1024 / 1024))
   log "Candidate: ${mb}MB — $f"
   if [[ "$APPLY" -eq 1 ]]; then
