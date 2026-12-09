@@ -40,11 +40,11 @@ Match the indentation and naming of neighboring files; avoid unrelated reformatt
 - launchd runs `/bin/bash` without Full Disk Access, so it can't read `~/.Trash`, iCloud Drive, `~/Library/CloudStorage/*` or `~/Library/Caches/CloudKit`. Reproduce with `launchctl submit -l <label> -o out -e err -- /bin/bash -c '…'`, then `launchctl remove <label>`; never leave the probe loaded.
 - Bash 3.2 under `set -euo pipefail` has four traps:
   - `set -e` also applies inside `<( )`.
-  - `x=$(find … | wc -l)` aborts the script: add `|| true`.
+  - `x=$(find … | wc -l)` aborts the script when `find` hits a folder it can't read: add `|| true` where a partial count will do.
   - In `$(( ))`, `010` is octal: write `10#$n`.
   - An empty array under `set -u` needs `${a[@]+"${a[@]}"}`.
 - `tests/no_access.sh` stands in for the macOS block with `chmod 000` and is skipped when run as root.
-- `tests/cloudspace_report_df_failure.sh` needs passwordless sudo; without it, it fails under `make test`.
+- `tests/cloudspace_report_df_failure.sh` creates a folder under `/Volumes`. A normal macOS user can't do that, so the test falls back to passwordless sudo; without it, it fails under `make test`.
 - `evict-item` refuses files that haven't finished uploading.
 
 ## Working Agreement
