@@ -35,6 +35,18 @@ Cloud Agent VMs are Linux. `.cursor/install.sh` installs `shellcheck` and `shfmt
 
 Match the indentation and naming of neighboring files; avoid unrelated reformatting. Use the checks documented in the README and component directories; do not claim an automated suite exists without verifying it. Keep changes focused and follow existing test filenames. Add regression coverage for behavior changes, using isolated fixtures instead of live customer data. For documentation-only edits, verify commands, local links, and `git diff --check`.
 
+## Gotchas
+
+- launchd runs `/bin/bash` without Full Disk Access, so it can't read `~/.Trash`, iCloud Drive, `~/Library/CloudStorage/*` or `~/Library/Caches/CloudKit`. Reproduce with `launchctl submit -l <label> -o out -e err -- /bin/bash -c '…'`, then `launchctl remove <label>`; never leave the probe loaded.
+- Bash 3.2 under `set -euo pipefail` has four traps:
+  - `set -e` also applies inside `<( )`.
+  - `x=$(find … | wc -l)` aborts the script when `find` hits a folder it can't read: add `|| true` where a partial count will do.
+  - In `$(( ))`, `010` is octal: write `10#$n`.
+  - An empty array under `set -u` needs `${a[@]+"${a[@]}"}`.
+- `tests/no_access.sh` stands in for the macOS block with `chmod 000` and is skipped when run as root.
+- `tests/cloudspace_report_df_failure.sh` creates a folder under `/Volumes`. A normal macOS user can't do that, so the test falls back to passwordless sudo; without it, it fails under `make test`.
+- `evict-item` refuses files that haven't finished uploading.
+
 ## Working Agreement
 
 Read `CONTRIBUTING.md` and `SECURITY.md` before contributing. Honor directory-specific agent instructions. Preserve existing local changes and use a separate branch or worktree when other work is in progress. Keep credentials, private datasets, and generated artifacts out of commits. Deployment, publishing, and live service changes require authorization for that environment.

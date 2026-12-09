@@ -76,10 +76,10 @@ run_case "bootstrap never sticks fails the reload" 9 1 5
 
 for target in install install-cloud; do
   recipe="$(make -C "$REPO_ROOT" -n "$target")"
-  if ! printf '%s\n' "$recipe" | grep -q 'launchctl bootout' \
-    || ! printf '%s\n' "$recipe" | grep -q 'for _ in 1 2 3 4 5' \
-    || ! printf '%s\n' "$recipe" | grep -q 'launchctl bootstrap' \
-    || ! printf '%s\n' "$recipe" | grep -Fq 'ok" -eq 1'; then
+  if ! grep -q 'launchctl bootout' <<< "$recipe" \
+    || ! grep -q 'for _ in 1 2 3 4 5' <<< "$recipe" \
+    || ! grep -q 'launchctl bootstrap' <<< "$recipe" \
+    || ! grep -Fq 'ok" -eq 1' <<< "$recipe"; then
     note "$target recipe retries bootstrap"
     printf '%s\n' "$recipe"
   else

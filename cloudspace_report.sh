@@ -101,7 +101,7 @@ for c in ${CLOUD_CACHE_DIRS[@]+"${CLOUD_CACHE_DIRS[@]}"}; do
 done
 
 # Mountain Duck mounts typically appear in /Volumes/<Name>
-if mount | grep -qi "mountainduck"; then
+if grep -qi "mountainduck" < <(mount); then
   log "Mountain Duck mounts detected:"
 fi
 
